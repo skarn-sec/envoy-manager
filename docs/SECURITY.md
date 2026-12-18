@@ -14,6 +14,7 @@
 ## 我们的做法
 
 - **默认不登录**：公开抖音作品用真实 Edge 页面内 fetch 就能读取（实测 4/4 成功）
+- **建议用不重要的账号**：例如新注册一个专门给 AI 用的小号；避免用主力账号登录，降低风险
 - **扫码登录**：cookie 只留在专用 Edge profile（`<douyinToolsDir>/edge-profile`），由 Chromium 自身加密存储；不导出明文
 - **导入 cookies.txt**：
   - 只接受 Netscape 格式（含 `#HttpOnly_` 前缀）

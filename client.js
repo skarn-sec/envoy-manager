@@ -625,7 +625,7 @@ window.__ModuleLoader__.load({
                 }),
                 h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || douyinNeedsSetup, onClick: importDouyinCookies }, '导入 cookies'),
               ),
-              h('div', { style: { marginTop: 6, ...MUTED } }, '注意：cookies.txt 相当于你的登录凭证，只在本机使用；不要发给别人，也不要放进 git 或网盘同步目录。公开视频不需要登录也能读，只有受限内容才需要登录。'),
+              h('div', { style: { marginTop: 6, ...MUTED } }, '注意：cookies.txt 相当于你的登录凭证，只在本机使用；不要发给别人，也不要放进 git 或网盘同步目录。公开视频不需要登录也能读，只有受限内容才需要登录。建议用专门给 AI 注册的不重要账号登录，降低风险。'),
             ),
           ),
           h(
@@ -643,6 +643,7 @@ window.__ModuleLoader__.load({
                 { style: { marginTop: 8, padding: '8px 10px', border: BORDER, borderRadius: 6, fontSize: 12, lineHeight: 1.65 } },
                 h('div', { style: { fontWeight: 600, marginBottom: 4 } }, '怎么登录抖音'),
                 h('div', null, '直接点上面的「打开 Edge 扫码登录」→ 弹出的 Edge 窗口会打开抖音网页 → 用手机抖音 App 扫网页上的二维码 → 登录成功后窗口自动关闭，上面状态会变成「已登录」。'),
+                h('div', { style: { marginTop: 4 } }, '建议登录一个不重要的抖音账号（例如新注册一个专门给 AI 用的小号），降低安全风险。'),
                 h('div', { style: { marginTop: 6, ...MUTED } }, '如果扫码登录失败：展开上面的「高级 / 备用」，按步骤用浏览器扩展导出 cookies.txt 导入（一般用不到）。'),
                 h('div', { style: { marginTop: 4, ...MUTED } }, '公开视频不需要登录也能读；只有受限内容才需要登录。'),
               )

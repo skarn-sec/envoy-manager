@@ -91,6 +91,7 @@
 - 归档位置：`<dataRoot>/douyin/【作者的作品】-标题/`（`digest/`、`douyin-detail.json`、`meta.json`、`transcript.txt`、`src.mp4`）
 - 登录：
   - 公开抖音作品无需登录即可读取（已实测）
+  - **建议用不重要的抖音账号登录**（例如新注册一个专门给 AI 用的小号），降低账号风险；不要让 AI 使用你的主力账号
   - 需要登录时：管理页「抖音登录」→「打开 Edge 扫码登录」，用抖音 App 扫码；登录态只留在专用 Edge profile，不导出明文文件
   - 也可导入浏览器扩展导出的 Netscape `cookies.txt`：在界面填路径后点「导入 cookies」，注入成功后源文件会被删除
   - 「清除登录态」清理该专用 profile 的 cookie
