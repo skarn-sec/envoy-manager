@@ -153,12 +153,12 @@ window.__ModuleLoader__.load({
       }, [douyinLoggingIn, loadDouyinStatus])
 
       useEffect(() => {
-        if (douyinLogin === null || douyinLoggingIn || douyinLoggedIn) return
+        if (douyinLogin === null || douyinLoggingIn) return
         try {
           if (window.localStorage.getItem('envoy-manager:douyin-help-dismissed') === '1') return
         } catch {}
         setShowDouyinHelp(true)
-      }, [douyinLogin, douyinLoggingIn, douyinLoggedIn])
+      }, [douyinLogin, douyinLoggingIn])
 
       const toggleDouyinHelp = () => {
         setShowDouyinHelp((v) => {
