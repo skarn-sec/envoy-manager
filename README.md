@@ -1,6 +1,6 @@
 # envoy-manager · Envoy 数据管理（DSH 插件）
 
-在 DeepSeek Harness 左侧栏增加一个「Envoy」入口（和 Purge 并列），用来查看、同步、删除、迁移 Envoy 蒸馏出来的数据。
+在 DeepSeek Harness 左侧栏增加一个「Envoy」入口，用来查看、同步、删除、迁移 Envoy 蒸馏出来的数据。
 
 ## 功能
 
