@@ -95,6 +95,7 @@ window.__ModuleLoader__.load({
       const [douyinCookiePath, setDouyinCookiePath] = useState('')
       const [douyinMsg, setDouyinMsg] = useState('')
       const [douyinBusy, setDouyinBusy] = useState(false)
+      const [showDouyinHelp, setShowDouyinHelp] = useState(false)
 
       const refreshAll = useCallback(async () => {
         try {
@@ -144,11 +145,30 @@ window.__ModuleLoader__.load({
       }, [loadDouyinStatus])
 
       const douyinLoggingIn = Boolean(douyinLogin && douyinLogin.logging_in)
+      const douyinLoggedIn = Boolean(douyinLogin && douyinLogin.logged_in)
       useEffect(() => {
         if (!douyinLoggingIn) return
         const t = setInterval(() => { loadDouyinStatus() }, 3000)
         return () => clearInterval(t)
       }, [douyinLoggingIn, loadDouyinStatus])
+
+      useEffect(() => {
+        if (douyinLogin === null || douyinLoggingIn || douyinLoggedIn) return
+        try {
+          if (window.localStorage.getItem('envoy-manager:douyin-help-dismissed') === '1') return
+        } catch {}
+        setShowDouyinHelp(true)
+      }, [douyinLogin, douyinLoggingIn, douyinLoggedIn])
+
+      const toggleDouyinHelp = () => {
+        setShowDouyinHelp((v) => {
+          const next = !v
+          if (!next) {
+            try { window.localStorage.setItem('envoy-manager:douyin-help-dismissed', '1') } catch {}
+          }
+          return next
+        })
+      }
 
       const startDouyinLogin = async () => {
         setDouyinBusy(true)
@@ -453,7 +473,7 @@ window.__ModuleLoader__.load({
 
       return h(
         'div',
-        { style: { padding: '20px 28px', maxWidth: 1180, lineHeight: 1.55 } },
+        { style: { padding: '20px 28px', maxWidth: 1180, lineHeight: 1.55, height: '100%', overflowY: 'auto', boxSizing: 'border-box' } },
         h(
           'div',
           { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 12, flexWrap: 'wrap' } },
@@ -514,7 +534,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn, onClick: startDouyinLogin }, '打开 Edge 扫码登录'),
             h('input', {
               type: 'text',
-              placeholder: 'cookies.txt 路径（浏览器扩展导出）',
+              placeholder: 'cookies.txt 路径（不会导出？看下面的登录步骤）',
               value: douyinCookiePath,
               onChange: (ev) => setDouyinCookiePath(ev.target.value),
               style: { ...INPUT, flex: '1 1 280px', maxWidth: 420 },
@@ -523,6 +543,34 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || !(douyinLogin && douyinLogin.logged_in), onClick: logoutDouyin }, '清除登录态'),
           ),
           douyinMsg ? h('div', { style: { ...MUTED, marginTop: 6 } }, douyinMsg) : null,
+          h(
+            'div',
+            { style: { marginTop: 8 } },
+            h(
+              'button',
+              { type: 'button', style: { ...BTN, padding: '2px 8px', fontSize: 12 }, onClick: toggleDouyinHelp },
+              showDouyinHelp ? '收起登录步骤' : '第一次用？查看登录步骤（手把手教程）',
+            ),
+          ),
+          showDouyinHelp
+            ? h(
+                'div',
+                { style: { marginTop: 8, padding: '8px 10px', border: BORDER, borderRadius: 6, fontSize: 12, lineHeight: 1.65 } },
+                h('div', { style: { fontWeight: 600, marginBottom: 4 } }, '怎么登录抖音（两种方式，任选其一）'),
+                h('div', null, '方式 A（推荐，不需要装扩展）：点上面的「打开 Edge 扫码登录」→ 弹出的 Edge 窗口会打开抖音网页 → 用手机抖音 App 扫网页上的二维码 → 登录成功后窗口自动关闭，上方状态会变成「已登录」。'),
+                h('div', { style: { marginTop: 6 } }, '方式 B（使用你平时浏览器里的登录状态，需要装一个浏览器扩展）：'),
+                h(
+                  'ol',
+                  { style: { margin: '4px 0 0 18px', padding: 0 } },
+                  h('li', null, '在 Edge / Chrome 安装扩展「Get cookies.txt LOCALLY」（开源，纯本地处理，不上传数据）。'),
+                  h('li', null, '在浏览器里打开 https://www.douyin.com/ 并登录你的抖音账号（用手机 App 扫网页上的二维码即可）。'),
+                  h('li', null, '点浏览器工具栏的扩展图标 → 选择 Export / 导出 → 会下载一个 cookies.txt 文件，一般在「下载」文件夹里，名字类似 www.douyin.com_cookies.txt。'),
+                  h('li', null, '复制这个文件的完整路径（可以在文件管理器里右键 → 复制文件地址/复制为路径），粘贴到上面的「cookies.txt 路径」输入框，再点「导入 cookies」。'),
+                  h('li', null, '导入成功后会自动删除这个 cookies.txt，状态变成「已登录」。'),
+                ),
+                h('div', { style: { marginTop: 6, ...MUTED } }, '注意：cookies.txt 相当于你的登录凭证，只在本机使用；不要发给别人，也不要放进 git 或网盘同步目录。公开视频不需要登录也能读，只有受限内容才需要登录。'),
+              )
+            : null,
         ),
         h(
           'div',
