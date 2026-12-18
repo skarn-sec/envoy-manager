@@ -96,6 +96,7 @@ window.__ModuleLoader__.load({
       const [douyinMsg, setDouyinMsg] = useState('')
       const [douyinBusy, setDouyinBusy] = useState(false)
       const [showDouyinHelp, setShowDouyinHelp] = useState(false)
+      const [douyinSetup, setDouyinSetup] = useState(null)
 
       const refreshAll = useCallback(async () => {
         try {
@@ -140,17 +141,47 @@ window.__ModuleLoader__.load({
         } catch {}
       }, [])
 
+      const loadDouyinSetup = useCallback(async () => {
+        try {
+          const r = await fetch('/envoy-manager/douyin/setup/status')
+          const d = await r.json()
+          setDouyinSetup(d)
+          return d
+        } catch {
+          return null
+        }
+      }, [])
+
       useEffect(() => {
         loadDouyinStatus()
       }, [loadDouyinStatus])
 
       const douyinLoggingIn = Boolean(douyinLogin && douyinLogin.logging_in)
       const douyinLoggedIn = Boolean(douyinLogin && douyinLogin.logged_in)
+      const douyinNeedsSetup = Boolean(douyinLogin && douyinLogin.needs_setup)
       useEffect(() => {
         if (!douyinLoggingIn) return
         const t = setInterval(() => { loadDouyinStatus() }, 3000)
         return () => clearInterval(t)
       }, [douyinLoggingIn, loadDouyinStatus])
+
+      useEffect(() => {
+        if (!douyinNeedsSetup) return
+        let alive = true
+        loadDouyinSetup()
+        const t = setInterval(async () => {
+          const d = await loadDouyinSetup()
+          if (!alive || !d) return
+          if (d.done) {
+            if (d.error) clearInterval(t)
+            else loadDouyinStatus()
+          }
+        }, 2500)
+        return () => {
+          alive = false
+          clearInterval(t)
+        }
+      }, [douyinNeedsSetup, loadDouyinSetup, loadDouyinStatus])
 
       useEffect(() => {
         if (douyinLogin === null || douyinLoggingIn) return
@@ -168,6 +199,22 @@ window.__ModuleLoader__.load({
           }
           return next
         })
+      }
+
+      const startDouyinSetup = async () => {
+        setDouyinBusy(true)
+        setDouyinMsg('')
+        try {
+          const r = await fetch('/envoy-manager/douyin/setup', { method: 'POST' })
+          const d = await r.json()
+          if (!d.ok) throw new Error(d.error || 'HTTP ' + r.status)
+          setDouyinMsg('正在安装抖音运行环境，请保持联网…')
+          await loadDouyinSetup()
+        } catch (err) {
+          setDouyinMsg('启动安装失败：' + ((err && err.message) || err))
+        } finally {
+          setDouyinBusy(false)
+        }
       }
 
       const startDouyinLogin = async () => {
@@ -522,16 +569,29 @@ window.__ModuleLoader__.load({
               ? douyinLogin.logging_in
                 ? '登录窗口已打开：请在 Edge 窗口里用抖音 App 扫码登录…'
                 : douyinLogin.ok === false
-                  ? '登录态检测失败：' + (douyinLogin.error || '未知错误')
+                  ? (douyinLogin.needs_setup
+                    ? '首次使用：正在自动安装抖音运行环境（Python 依赖），装好后这里会显示登录状态…'
+                    : '登录态检测失败：' + (douyinLogin.error || '未知错误'))
                   : douyinLogin.logged_in
                     ? '已登录（专用 Edge profile；cookie 只留在该 profile，不导出明文文件）'
                     : '未登录：公开视频可直接读；需要登录的视频请扫码登录，或导入浏览器扩展导出的 cookies.txt'
               : '正在检测登录态…',
           ),
+          douyinNeedsSetup
+            ? h(
+                'div',
+                { style: { marginBottom: 8, padding: '8px 10px', border: BORDER, borderRadius: 6, fontSize: 12, lineHeight: 1.6 } },
+                h('div', { style: { fontWeight: 600 } }, '首次使用：自动安装抖音运行环境'),
+                h('div', { style: MUTED }, '需要联网下载 Python 依赖（约 2–4 GB，视网络而定）；首次转写还会下载语音模型（约 1.6 GB）。请保持 DSH 开着。'),
+                h('pre', { style: { margin: '6px 0', maxHeight: 160, overflow: 'auto', fontSize: 11, whiteSpace: 'pre-wrap', ...MUTED } }, douyinSetup && douyinSetup.log && douyinSetup.log.length ? douyinSetup.log.slice(-25).join('\n') : (douyinSetup && douyinSetup.done && !douyinSetup.error ? '安装完成，正在刷新状态…' : '等待安装日志…')),
+                douyinSetup && douyinSetup.error ? h('div', { style: { color: 'var(--dsw-alias-danger, #d33)' } }, '安装失败：' + douyinSetup.error) : null,
+                h('button', { type: 'button', style: BTN, disabled: Boolean(douyinSetup && douyinSetup.running) || douyinBusy, onClick: startDouyinSetup }, douyinSetup && douyinSetup.running ? '安装中…' : '重新安装 / 继续安装'),
+              )
+            : null,
           h(
             'div',
             { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn, onClick: startDouyinLogin }, '打开 Edge 扫码登录'),
+            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || douyinNeedsSetup, onClick: startDouyinLogin }, '打开 Edge 扫码登录'),
             h('input', {
               type: 'text',
               placeholder: 'cookies.txt 路径（不会导出？看下面的登录步骤）',
@@ -539,8 +599,8 @@ window.__ModuleLoader__.load({
               onChange: (ev) => setDouyinCookiePath(ev.target.value),
               style: { ...INPUT, flex: '1 1 280px', maxWidth: 420 },
             }),
-            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn, onClick: importDouyinCookies }, '导入 cookies'),
-            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || !(douyinLogin && douyinLogin.logged_in), onClick: logoutDouyin }, '清除登录态'),
+            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || douyinNeedsSetup, onClick: importDouyinCookies }, '导入 cookies'),
+            h('button', { type: 'button', style: BTN, disabled: douyinBusy || douyinLoggingIn || douyinNeedsSetup || !(douyinLogin && douyinLogin.logged_in), onClick: logoutDouyin }, '清除登录态'),
           ),
           douyinMsg ? h('div', { style: { ...MUTED, marginTop: 6 } }, douyinMsg) : null,
           h(

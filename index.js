@@ -7,6 +7,7 @@ import { envoyHome, resolveEnvoyBin, envoyCacheStatus, envoyCachePrune, removeEn
 import { runDouyinRead, douyinToolText } from './lib/douyin.js'
 import { douyinLoginStatus, startDouyinLogin, importDouyinCookies, clearDouyinLogin } from './lib/douyin-login.js'
 import { injectDouyinRouting } from './lib/routing.js'
+import { runDouyinSetup } from './lib/douyin-setup.js'
 
 export const name = 'envoy-manager'
 
@@ -22,6 +23,7 @@ const state = {
   douyinLogin: null,
   douyinStatus: null,
   douyinLoginLast: null,
+  douyinSetup: null,
 }
 
 async function performSync(reason) {
@@ -235,6 +237,31 @@ export function apply(ctx) {
     }
   })
 
+  const beginDouyinSetup = () => {
+    if (state.douyinSetup && state.douyinSetup.running) return
+    const entry = { running: true, done: false, error: null, log: [], startedAt: new Date().toISOString() }
+    state.douyinSetup = entry
+    ;(async () => {
+      try {
+        const settings = await readSettings()
+        await runDouyinSetup({
+          settings,
+          onLog: (line) => {
+            entry.log.push(String(line))
+            if (entry.log.length > 300) entry.log.splice(0, entry.log.length - 300)
+          },
+        })
+        entry.done = true
+      } catch (e) {
+        entry.error = String((e && e.message) || e)
+        entry.done = true
+      } finally {
+        entry.running = false
+        state.douyinStatus = null
+      }
+    })()
+  }
+
   ctx.inject(['webServer'], (host) => {
     host.effect(() => {
       const routes = []
@@ -441,6 +468,8 @@ export function apply(ctx) {
         const settings = await readSettings()
         const data = await douyinLoginStatus(settings)
         const payload = { logging_in: false, ...data }
+        if (payload.needs_setup && !state.douyinSetup) beginDouyinSetup()
+        payload.setup_running = Boolean(state.douyinSetup && state.douyinSetup.running)
         state.douyinStatus = { at: Date.now(), data: payload }
         sendJson(response, 200, payload)
       }, 'envoy-manager douyin status')
@@ -507,6 +536,31 @@ export function apply(ctx) {
         state.douyinStatus = null
         sendJson(response, 200, result)
       }, 'envoy-manager douyin logout')
+
+      addRoute('/envoy-manager/douyin/setup', async (request, response) => {
+        if (request.method !== 'POST') {
+          response.writeHead(405, { allow: 'POST' })
+          return response.end()
+        }
+        beginDouyinSetup()
+        sendJson(response, 200, { ok: true, started: true })
+      }, 'envoy-manager douyin setup')
+
+      addRoute('/envoy-manager/douyin/setup/status', async (request, response) => {
+        if (request.method !== 'GET') {
+          response.writeHead(405, { allow: 'GET' })
+          return response.end()
+        }
+        const s = state.douyinSetup
+        sendJson(response, 200, {
+          ok: true,
+          running: Boolean(s && s.running),
+          done: Boolean(s && s.done),
+          error: s && s.error ? s.error : null,
+          log: s && Array.isArray(s.log) ? s.log.slice(-80) : [],
+          started_at: s ? s.startedAt : null,
+        })
+      }, 'envoy-manager douyin setup status')
 
       addRoute('/envoy-manager/settings', async (request, response) => {
         if (request.method === 'GET') {

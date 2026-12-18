@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
-import { isDouyinUrl, douyinToolText } from '../lib/douyin.js'
+import { isDouyinUrl, douyinToolText, resolveDouyinConfig } from '../lib/douyin.js'
 import { injectDouyinRouting } from '../lib/routing.js'
 
 test('parseNetscapeCookies keeps only douyin domains and handles #HttpOnly_', () => {
@@ -115,6 +115,34 @@ test('importDouyinCookies rejects bad files and keeps the source file', async ()
     const missing = await importDouyinCookies({}, { path: join(base, 'nope.txt'), deleteSource: true })
     assert.equal(missing.ok, false)
   } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('resolveDouyinConfig uses the automatic runtime layout and flags missing runtime', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'envoy-manager-rt-'))
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR']
+  const saved = {}
+  for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
+  try {
+    assert.throws(
+      () => resolveDouyinConfig({ douyinRuntimeDir: join(base, 'missing') }),
+      (e) => Boolean(e && e.needsSetup === true),
+    )
+    const scripts = join(base, 'venv', 'Scripts')
+    await mkdir(scripts, { recursive: true })
+    await writeFile(join(scripts, 'python.exe'), '')
+    await writeFile(join(scripts, 'yueying.exe'), '')
+    const cfg = resolveDouyinConfig({ douyinRuntimeDir: base })
+    assert.equal(cfg.python, join(base, 'venv', 'Scripts', 'python.exe'))
+    assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(base, 'venv', 'Scripts', 'yueying.exe'))
+    assert.equal(cfg.env.DOUYIN_WHISPER_MODEL, 'large-v3-turbo')
+    assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(base, 'edge-profile'))
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
     await rm(base, { recursive: true, force: true })
   }
 })

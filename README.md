@@ -78,7 +78,10 @@
 
 - 用户消息里出现 `douyin.com` / `v.douyin.com` 链接时，插件会在 `agent/pre-step` 注入路由提示：**抖音链接用 `douyin_read`，不要用 `mcp__envoy__envoy_read`**
 - 工具 `douyin_read({ url })`：启动本机 Edge（`channel=msedge`）在页面内 fetch detail 接口 → 下载 mp4 → yueying 转写 + 字幕后处理 → 归档并返回转写
-- 运行环境：需配置 `douyinToolsDir`（包含 `uv/tools/yueying`、`models/faster-whisper-large-v3-turbo`、`edge-profile` 的目录）或 `douyinPython`；对应环境变量 `DOUYIN_TOOLS_DIR` / `DOUYIN_PYTHON`
+- 运行环境：
+  - **首次使用自动安装**：打开 Envoy 数据管理页时会检测 `~/.envoy-manager/douyin-runtime`，缺少 Python 依赖则自动安装（用 uv 或本机 Python 3.10–3.13 创建 venv，pip 安装 yueying/Playwright/OCR/ffmpeg，约 2–4 GB；管理页会显示进度与日志）
+  - **语音模型**：首次转写由 yueying 自动下载 `large-v3-turbo`（约 1.6 GB；可设 `HF_ENDPOINT=https://hf-mirror.com` 使用镜像）
+  - 也可手动指定已有环境：`douyinToolsDir`（包含 `uv/tools/yueying`、`models/faster-whisper-large-v3-turbo`、`edge-profile`）或 `douyinPython`；对应环境变量 `DOUYIN_TOOLS_DIR` / `DOUYIN_PYTHON`
 - 归档位置：`<dataRoot>/douyin/【作者的作品】-标题/`（`digest/`、`douyin-detail.json`、`meta.json`、`transcript.txt`、`src.mp4`）
 - 登录：
   - 公开抖音作品无需登录即可读取（已实测）
@@ -105,6 +108,8 @@
 | POST | `/envoy-manager/douyin/login` | 打开专用 Edge 登录窗口 |
 | POST | `/envoy-manager/douyin/import-cookies` | `{path, deleteSource}` 导入 Netscape cookies.txt |
 | POST | `/envoy-manager/douyin/logout` | 清除登录态 |
+| POST | `/envoy-manager/douyin/setup` | 手动启动 / 重试抖音运行环境安装 |
+| GET | `/envoy-manager/douyin/setup/status` | 安装进度（`running` / `done` / `error` / `log`） |
 
 ## 删除语义
 
@@ -119,7 +124,7 @@
 
 ## 已知限制
 
-- **抖音读取**依赖本机 Microsoft Edge（`msedge`）+ yueying/Playwright 环境；未配置 `douyinToolsDir` 时 `douyin_read` 会返回配置错误。公开视频实测无需登录，受限/需要登录的视频尚无专门测试样本
+- **抖音读取**依赖本机 Microsoft Edge（`msedge`）+ 自动安装的 Python 运行环境（yueying / Playwright / OCR）；首次使用自动安装依赖（约 2–4 GB）与语音模型（约 1.6 GB）。公开视频实测无需登录，受限/需要登录的视频尚无专门测试样本
 - 页面文案目前只有中文（bundle 的 locale 元数据有中/英）
 - 同步只在 DSH / 页面运行时触发；Envoy material 默认 24h 过期，长期不开 DSH 可能错过未同步的材料
 - `~/.dsh` profile 与 DSH 版本升级后需留意 slot/接口兼容
