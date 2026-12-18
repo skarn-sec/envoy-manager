@@ -31,8 +31,8 @@
    | DSH 桌面端 | 已有 | 自带 Node（≥20），无需额外 npm 依赖 |
    | Envoy / envoy-dsh 插件 | 前置生态（用户已有） | 读链接生成材料、缓存统计；没有它时归档浏览 / 抖音读取仍可用 |
    | Envoy CLI | 自动探测 | 仅 `cache status/prune` 用；探测顺序：设置 `envoyBin` → `ENVOY_BIN` → `%LOCALAPPDATA%\envoy-dsh\runtime\Scripts\envoy.exe` → PATH。没装时除缓存统计/清理外功能正常 |
-   | 抖音运行环境（uv/Python + yueying/Playwright/OCR/ffmpeg） | **插件自动安装** | 打开 Envoy 页面即自动准备到 `%USERPROFILE%\.envoy-manager\douyin-runtime`（约 2–4 GB）；没 Python/uv 时自动从 PyPI 镜像下载 uv；失败时页面显示日志与重试 |
-   | 语音模型 large-v3-turbo | **自动**（首次转写时） | 由 yueying 下载约 1.6 GB；可设 `HF_ENDPOINT=https://hf-mirror.com` |
+   | 抖音运行环境（uv/Python + yueying/Playwright/OCR/ffmpeg） | **插件自动安装** | 打开 Envoy 页面即自动准备到 `%USERPROFILE%\.envoy-manager\douyin-runtime`（约 2–4 GB）；pip 源依次试 清华 → 华为 → 腾讯 → 官方 → 阿里；没 uv 时从清华/华为/腾讯镜像下载 uv（实测约 5 MB/s）；失败时页面显示日志与重试 |
+   | 语音模型 large-v3-turbo | **自动**（安装时预下载） | 优先 ModelScope 镜像（实测约 5 MB/s；1.6 GB），失败回退 HuggingFace |
    | Microsoft Edge | Windows 自带 | 抖音扫码登录与页面内 fetch 使用；缺失时安装日志会警告 |
 
 ## 数据布局
@@ -85,8 +85,8 @@
 - 用户消息里出现 `douyin.com` / `v.douyin.com` 链接时，插件会在 `agent/pre-step` 注入路由提示：**抖音链接用 `douyin_read`，不要用 `mcp__envoy__envoy_read`**
 - 工具 `douyin_read({ url })`：启动本机 Edge（`channel=msedge`）在页面内 fetch detail 接口 → 下载 mp4 → yueying 转写 + 字幕后处理 → 归档并返回转写
 - 运行环境：
-  - **首次使用自动安装**：打开 Envoy 数据管理页时会检测 `~/.envoy-manager/douyin-runtime`，缺少 Python 依赖则自动安装（用 uv 或本机 Python 3.10–3.13 创建 venv，pip 安装 yueying/Playwright/OCR/ffmpeg，约 2–4 GB；管理页会显示进度与日志）
-  - **语音模型**：首次转写由 yueying 自动下载 `large-v3-turbo`（约 1.6 GB；可设 `HF_ENDPOINT=https://hf-mirror.com` 使用镜像）
+  - **首次使用自动安装**：打开 Envoy 数据管理页时会检测 `~/.envoy-manager/douyin-runtime`，缺少 Python 依赖则自动安装（用 uv 或本机 Python 3.10–3.13 创建 venv，pip 安装 yueying/Playwright/OCR/ffmpeg，约 2–4 GB；pip 源依次试 清华 → 华为 → 腾讯 → 官方 → 阿里；管理页显示进度与日志）
+  - **语音模型**：安装时从 ModelScope 镜像预下载 `large-v3-turbo`（约 1.6 GB，实测约 5 MB/s），失败回退 HuggingFace；也可设 `HF_ENDPOINT` 使用其它 HF 镜像
   - 也可手动指定已有环境：`douyinToolsDir`（包含 `uv/tools/yueying`、`models/faster-whisper-large-v3-turbo`、`edge-profile`）或 `douyinPython`；对应环境变量 `DOUYIN_TOOLS_DIR` / `DOUYIN_PYTHON`
 - 归档位置：`<dataRoot>/douyin/【作者的作品】-标题/`（`digest/`、`douyin-detail.json`、`meta.json`、`transcript.txt`、`src.mp4`）
 - 登录：
