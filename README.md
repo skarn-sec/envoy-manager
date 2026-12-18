@@ -24,10 +24,16 @@
    - `plugin_manager`：`action=install_bundle`，`target=<你的仓库目录>`
    - 装完若页面未刷新，刷新一下 DSH 页面即可在侧栏看到 **Envoy**
 
-3. 依赖：
-   - DSH 自带 Node（≥20），无需额外 npm 依赖
-   - Envoy CLI：用于 `cache status/prune`，自动探测顺序：设置里的 `envoyBin` → 环境变量 `ENVOY_BIN` → `%LOCALAPPDATA%\envoy-dsh\runtime\Scripts\envoy.exe`
-   - 没装 Envoy CLI 时除「缓存统计 / 清理过期」外的功能仍可用
+3. 依赖与环境（用户实际要装什么）：
+
+   | 组件 | 谁负责 | 说明 |
+   |---|---|---|
+   | DSH 桌面端 | 已有 | 自带 Node（≥20），无需额外 npm 依赖 |
+   | Envoy / envoy-dsh 插件 | 前置生态（用户已有） | 读链接生成材料、缓存统计；没有它时归档浏览 / 抖音读取仍可用 |
+   | Envoy CLI | 自动探测 | 仅 `cache status/prune` 用；探测顺序：设置 `envoyBin` → `ENVOY_BIN` → `%LOCALAPPDATA%\envoy-dsh\runtime\Scripts\envoy.exe` → PATH。没装时除缓存统计/清理外功能正常 |
+   | 抖音运行环境（uv/Python + yueying/Playwright/OCR/ffmpeg） | **插件自动安装** | 打开 Envoy 页面即自动准备到 `%USERPROFILE%\.envoy-manager\douyin-runtime`（约 2–4 GB）；没 Python/uv 时自动从 PyPI 镜像下载 uv；失败时页面显示日志与重试 |
+   | 语音模型 large-v3-turbo | **自动**（首次转写时） | 由 yueying 下载约 1.6 GB；可设 `HF_ENDPOINT=https://hf-mirror.com` |
+   | Microsoft Edge | Windows 自带 | 抖音扫码登录与页面内 fetch 使用；缺失时安装日志会警告 |
 
 ## 数据布局
 
