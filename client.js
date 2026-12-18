@@ -172,10 +172,7 @@ window.__ModuleLoader__.load({
         const t = setInterval(async () => {
           const d = await loadDouyinSetup()
           if (!alive || !d) return
-          if (d.done) {
-            if (d.error) clearInterval(t)
-            else loadDouyinStatus()
-          }
+          if (d.done && !d.error) loadDouyinStatus()
         }, 2500)
         return () => {
           alive = false
