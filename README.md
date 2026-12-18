@@ -2,6 +2,8 @@
 
 在 DeepSeek Harness 左侧栏增加一个「Envoy」入口，用来查看、同步、删除、迁移 Envoy 蒸馏出来的数据。
 
+![envoy-manager 管理页](docs/screenshot.png)
+
 ## 功能
 
 - **归档库**：把 Envoy 读过的材料按来源平台 + 标题整理成文件夹（`<root>\<platform>\<folder>\`）
