@@ -37,4 +37,4 @@
 
 - 登录态依赖 Edge profile 的自身加密，未另外做一份 DPAPI 加密备份
 - 受限 / 私密视频的登录流程尚未用真实样本验证
-- Windows 以外的平台未测试（路径与 Edge 调用按 Windows 编写）
+- 路径解析已按平台区分（Windows 为 `Scripts/*.exe`，macOS/Linux 为 `bin/*`）；macOS/Linux 的完整端到端流程（Edge 登录、转写、OCR）尚未用真实样本验证，需要本机安装 Microsoft Edge 与 Python 3.10–3.13（或 `uv`）

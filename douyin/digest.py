@@ -30,9 +30,14 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+IS_WIN = os.name == "nt"
+VENV_BIN_DIR = "Scripts" if IS_WIN else "bin"
+PYTHON_NAME = "python.exe" if IS_WIN else "python"
+YUEYING_NAME = "yueying.exe" if IS_WIN else "yueying"
+CURL = "curl.exe" if IS_WIN else "curl"
 TOOLS = os.environ.get("DOUYIN_TOOLS_DIR") or str(HERE)
-VENV_PY = os.environ.get("DOUYIN_YUEYING_PYTHON") or os.path.join(TOOLS, "uv", "tools", "yueying", "Scripts", "python.exe")
-YUEYING = os.environ.get("DOUYIN_YUEYING_BIN") or os.path.join(TOOLS, "uv", "bin", "yueying.exe")
+VENV_PY = os.environ.get("DOUYIN_YUEYING_PYTHON") or os.path.join(TOOLS, "uv", "tools", "yueying", VENV_BIN_DIR, PYTHON_NAME)
+YUEYING = os.environ.get("DOUYIN_YUEYING_BIN") or os.path.join(TOOLS, "uv", "bin", YUEYING_NAME)
 MODEL = os.environ.get("DOUYIN_WHISPER_MODEL") or os.path.join(TOOLS, "models", "faster-whisper-large-v3-turbo")
 PROFILE = os.environ.get("DOUYIN_EDGE_PROFILE") or os.path.join(TOOLS, "edge-profile")
 OCR_PY = os.environ.get("DOUYIN_OCR_PY") or os.path.join(TOOLS, "ocr_subtitle.py")
@@ -67,7 +72,7 @@ def resolve_url(url):
     """
     try:
         r = subprocess.run(
-            ["curl.exe", "-s", "-L", "-o", "NUL", "-w", "%{url_effective}",
+            [CURL, "-s", "-L", "-o", os.devnull, "-w", "%{url_effective}",
              "-H", "User-Agent: " + UA, "--max-time", "25", url],
             capture_output=True, text=True)
         final = (r.stdout or "").strip()
@@ -149,7 +154,7 @@ def download(detail, dst):
     last = None
     for u in urls:
         r = subprocess.run(
-            ["curl.exe", "-s", "-L", "-H", "User-Agent: " + UA,
+            [CURL, "-s", "-L", "-H", "User-Agent: " + UA,
              "-H", "Referer: https://www.douyin.com/",
              "-o", dst, "--max-time", "900", u],
             capture_output=True)

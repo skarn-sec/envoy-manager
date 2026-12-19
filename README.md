@@ -35,7 +35,7 @@
    | Envoy CLI | 自动探测 | 仅 `cache status/prune` 用；探测顺序：设置 `envoyBin` → `ENVOY_BIN` → `%LOCALAPPDATA%\envoy-dsh\runtime\Scripts\envoy.exe` → PATH。没装时除缓存统计/清理外功能正常 |
    | 抖音运行环境（uv/Python + yueying/Playwright/OCR/ffmpeg） | **插件自动安装** | 打开 Envoy 页面即自动准备到 `%USERPROFILE%\.envoy-manager\douyin-runtime`（约 2–4 GB）；pip 源依次试 清华 → 华为 → 腾讯 → 官方 → 阿里；没 uv 时从清华/华为/腾讯镜像下载 uv（实测约 5 MB/s）；失败时页面显示日志与重试 |
    | 语音模型 large-v3-turbo | **自动**（安装时预下载） | 优先 ModelScope 镜像（实测约 5 MB/s；1.6 GB），失败回退 HuggingFace |
-   | Microsoft Edge | Windows 自带 | 抖音扫码登录与页面内 fetch 使用；缺失时安装日志会警告 |
+   | Microsoft Edge | 需本机安装（Windows 通常自带；macOS/Linux 请自行安装） | 抖音扫码登录与页面内 fetch 使用；缺失时安装日志会警告（macOS/Linux 上请先确认 `msedge` 可用） |
 
 ## 数据布局
 
@@ -146,7 +146,7 @@ node --check index.js client.js
 node --test test/p2.test.mjs test/p4p5.test.mjs test/acceptance.test.mjs test/douyin.test.mjs
 ```
 
-共 20 个测试：平台识别 / 命名清洗 / 标题作者抽取 / 重名 / 越界 / 同步去重幂等 / 删除与缓存清理 / 根目录迁移 / 非空目标拒绝 / resolveEnvoyBin / frames 复制 / Netscape cookies 解析 / 抖音链接路由 / 工具渲染与截断 / cookies 导入校验。
+共 22 个测试：平台识别 / 命名清洗 / 标题作者抽取 / 重名 / 越界 / 同步去重幂等 / 删除与缓存清理 / 根目录迁移 / 非空目标拒绝 / resolveEnvoyBin / frames 复制 / Netscape cookies 解析 / 抖音链接路由 / 工具渲染与截断 / cookies 导入校验。
 
 安全说明见 [docs/SECURITY.md](docs/SECURITY.md)。
 

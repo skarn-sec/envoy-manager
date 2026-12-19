@@ -121,7 +121,7 @@ test('importDouyinCookies rejects bad files and keeps the source file', async ()
 
 test('resolveDouyinConfig uses the automatic runtime layout and flags missing runtime', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-rt-'))
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -129,15 +129,48 @@ test('resolveDouyinConfig uses the automatic runtime layout and flags missing ru
       () => resolveDouyinConfig({ douyinRuntimeDir: join(base, 'missing') }),
       (e) => Boolean(e && e.needsSetup === true),
     )
-    const scripts = join(base, 'venv', 'Scripts')
+    const win = process.platform === 'win32'
+    const binDir = win ? 'Scripts' : 'bin'
+    const pythonName = win ? 'python.exe' : 'python'
+    const yueyingName = win ? 'yueying.exe' : 'yueying'
+    const scripts = join(base, 'venv', binDir)
     await mkdir(scripts, { recursive: true })
-    await writeFile(join(scripts, 'python.exe'), '')
-    await writeFile(join(scripts, 'yueying.exe'), '')
+    await writeFile(join(scripts, pythonName), '')
+    await writeFile(join(scripts, yueyingName), '')
     const cfg = resolveDouyinConfig({ douyinRuntimeDir: base })
-    assert.equal(cfg.python, join(base, 'venv', 'Scripts', 'python.exe'))
-    assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(base, 'venv', 'Scripts', 'yueying.exe'))
+    assert.equal(cfg.python, join(base, 'venv', binDir, pythonName))
+    assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(base, 'venv', binDir, yueyingName))
     assert.equal(cfg.env.DOUYIN_WHISPER_MODEL, 'large-v3-turbo')
     assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(base, 'edge-profile'))
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('resolveDouyinConfig uses the tools layout per platform', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'envoy-manager-tools-'))
+  const toolsDir = join(base, 'tools')
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_WHISPER_MODEL', 'DOUYIN_EDGE_PROFILE']
+  const saved = {}
+  for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
+  try {
+    const win = process.platform === 'win32'
+    const binDir = win ? 'Scripts' : 'bin'
+    const pythonName = win ? 'python.exe' : 'python'
+    const yueyingName = win ? 'yueying.exe' : 'yueying'
+    const pydir = join(toolsDir, 'uv', 'tools', 'yueying', binDir)
+    await mkdir(pydir, { recursive: true })
+    await writeFile(join(pydir, pythonName), '')
+    const cfg = resolveDouyinConfig({ douyinToolsDir: toolsDir, douyinRuntimeDir: join(base, 'rt') })
+    assert.equal(cfg.python, join(pydir, pythonName))
+    assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(toolsDir, 'uv', 'bin', yueyingName))
+    assert.equal(cfg.env.DOUYIN_TOOLS_DIR, toolsDir)
+    assert.equal(cfg.env.DOUYIN_WHISPER_MODEL, join(toolsDir, 'models', 'faster-whisper-large-v3-turbo'))
+    assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(toolsDir, 'edge-profile'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
