@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
-import { isDouyinUrl, douyinToolText, resolveDouyinConfig } from '../lib/douyin.js'
+import { isDouyinUrl, douyinToolText, resolveDouyinConfig, defaultDouyinRuntimeDir } from '../lib/douyin.js'
 import { detectBrowserChannel, normalizeBrowserChannel, profileDirName, browserLabel } from '../lib/browser.js'
 import { setupCacheEnv } from '../lib/douyin-setup.js'
 import { injectDouyinRouting } from '../lib/routing.js'
@@ -262,4 +262,27 @@ test('setupCacheEnv keeps caches inside the runtime unless explicitly overridden
   assert.equal(custom.UV_CACHE_DIR, '/custom/uv')
   assert.equal(custom.HF_HOME, '/custom/hf')
   assert.equal(custom.UV_PYTHON_INSTALL_DIR, join(base, 'python'))
+})
+
+test('defaultDouyinRuntimeDir picks a non-system Windows drive with enough space', () => {
+  const stats = (gb) => ({ bavail: gb, bsize: 1024 ** 3 })
+  const calls = []
+  const picked = defaultDouyinRuntimeDir({
+    platform: 'win32',
+    env: { SystemDrive: 'C:' },
+    statfs: (root) => {
+      calls.push(root)
+      if (root === 'D:\\') return stats(4)
+      if (root === 'E:\\') return stats(10)
+      throw new Error('ENOENT')
+    },
+  })
+  assert.equal(picked, 'E:\\envoy-manager-runtime')
+  assert.ok(!calls.includes('C:\\'))
+  const fallback = defaultDouyinRuntimeDir({
+    platform: 'win32',
+    env: { SystemDrive: 'C:' },
+    statfs: () => { throw new Error('ENOENT') },
+  })
+  assert.equal(fallback, join(homedir(), '.envoy-manager', 'douyin-runtime'))
 })
