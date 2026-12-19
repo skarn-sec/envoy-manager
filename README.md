@@ -128,6 +128,11 @@
   - **语音模型**：安装时从 ModelScope 镜像预下载 `large-v3-turbo`（约 1.6 GB），失败回退 HuggingFace；与依赖安装并行下载；已下载的文件不会重复下载；中断后的 `.part` 文件用 Range 续传；也可设 `HF_ENDPOINT` 使用其它 HF 镜像
   - 也可手动指定已有环境：`douyinToolsDir`（包含 `uv/tools/yueying`、`models/faster-whisper-large-v3-turbo`、profile）或 `douyinPython`；对应环境变量 `DOUYIN_TOOLS_DIR` / `DOUYIN_PYTHON`
 - 归档位置：`<dataRoot>/douyin/【作者的作品】-标题/`（`digest/`、`douyin-detail.json`、`meta.json`、`transcript.txt`、`src.mp4`）
+- 字幕 OCR 管线：
+  - `douyin/ocr_subtitle.py`：默认 1 秒一帧；有 ASR 时先抽约 10 张全帧探针，用句子级时间戳（优先 `transcript.srt`，否则 `transcript.txt` 段落）按"与语音重合的字幕行"自动定位字幕带（0.12 搜索窗，避开字幕上方的图表/标签行；无 ASR 时回退固定 y 71%–90%）；OCR 框按行聚类排序，过滤低分框（<0.7）、重叠框和贴边短水印，超大字形帧检测失败时半尺寸重试
+  - `douyin/correct_transcript.py`：质量闸门（乱码拉丁串占比、与 ASR 同时间字符重合度、数字/长度）结果写入 `digest/ocr-gate.json`；不通过时清理旧的推导文件（corrected / subtitle / term-map / 05-diff / citations），原始 `subtitle_ocr.*` 保留排查
+  - 返回文本优先级：`ocr-gate.json` 通过时 `transcript-subtitle.txt` 优先，否则 `transcript-corrected.txt` → `transcript.txt`；没有闸门记录的旧归档视为未校验，不优先返回字幕原文
+  - 回归测试：`python test/test_ocr_gate.py`（质量闸门+术语映射）；OCR 评测：`python test/ocr_eval.py --runs <含各视频 OCR 输出目录的目录>`，人工校对样本在 `test/fixtures/ocr/`
 - 登录：
   - 公开抖音作品无需登录即可读取（已实测）
   - **建议用不重要的抖音账号登录**（例如新注册一个专门给 AI 用的小号），降低账号风险；不要让 AI 使用你的主力账号
@@ -192,7 +197,7 @@ node --check index.js client.js
 node --test test/p2.test.mjs test/p4p5.test.mjs test/acceptance.test.mjs test/douyin.test.mjs
 ```
 
-共 29 个测试：平台识别 / 命名清洗 / 标题作者抽取 / 重名 / 越界 / 同步去重幂等 / 删除与缓存清理 / 根目录迁移 / 非空目标拒绝 / resolveEnvoyBin / frames 复制 / Netscape cookies 解析 / 抖音链接路由 / 工具渲染与截断 / cookies 导入校验 / 跨平台路径 / 浏览器检测与回退 / profile 分浏览器 / 安装缓存目录 / 默认运行目录选择 / PyAV 版本约束 / 断点续传。
+共 30 个测试：平台识别 / 命名清洗 / 标题作者抽取 / 重名 / 越界 / 同步去重幂等 / 删除与缓存清理 / 根目录迁移 / 非空目标拒绝 / resolveEnvoyBin / frames 复制 / Netscape cookies 解析 / 抖音链接路由 / 工具渲染与截断 / cookies 导入校验 / 跨平台路径 / 浏览器检测与回退 / profile 分浏览器 / 安装缓存目录 / 默认运行目录选择 / PyAV 版本约束 / 断点续传 / OCR 闸门选文本。另含 6 项 Python 测试（`test/test_ocr_gate.py`）。
 
 安全说明见 [docs/SECURITY.md](docs/SECURITY.md)。
 

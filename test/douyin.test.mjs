@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { tmpdir, homedir } from 'node:os'
 import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
-import { isDouyinUrl, douyinToolText, resolveDouyinConfig, defaultDouyinRuntimeDir } from '../lib/douyin.js'
+import { isDouyinUrl, douyinToolText, resolveDouyinConfig, defaultDouyinRuntimeDir, pickTranscript } from '../lib/douyin.js'
 import { detectBrowserChannel, normalizeBrowserChannel, profileDirName, browserLabel } from '../lib/browser.js'
 import { douyinPackages, DOUYIN_VERIFY_CODE, downloadToFile, setupCacheEnv } from '../lib/douyin-setup.js'
 import { injectDouyinRouting } from '../lib/routing.js'
@@ -325,4 +325,28 @@ test('defaultDouyinRuntimeDir picks a non-system Windows drive with enough space
     statfs: () => { throw new Error('ENOENT') },
   })
   assert.equal(fallback, join(homedir(), '.envoy-manager', 'douyin-runtime'))
+})
+
+test('pickTranscript trusts subtitles only when the OCR gate passed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'envoy-pick-'))
+  try {
+    const sub = '# 字幕原文\n[00:00 - 00:00] ' + '作者字幕原文'.repeat(12) + '\n'
+    const cor = '# transcript\n[00:00] ' + '校正后的口播文本'.repeat(12) + '\n'
+    const asr = '# transcript\n[00:00] ' + '原始语音识别文本'.repeat(12) + '\n'
+    await writeFile(join(dir, 'transcript-subtitle.txt'), sub, 'utf8')
+    await writeFile(join(dir, 'transcript-corrected.txt'), cor, 'utf8')
+    await writeFile(join(dir, 'transcript.txt'), asr, 'utf8')
+    // no gate record (old archive): unverified OCR -> corrected / ASR
+    assert.equal(await pickTranscript(dir), cor)
+    await writeFile(join(dir, 'ocr-gate.json'), JSON.stringify({ ok: false, reason: 'test' }), 'utf8')
+    assert.equal(await pickTranscript(dir), cor)
+    await writeFile(join(dir, 'ocr-gate.json'), JSON.stringify({ ok: true, reason: 'test' }), 'utf8')
+    assert.equal(await pickTranscript(dir), sub)
+    await rm(join(dir, 'transcript-subtitle.txt'))
+    assert.equal(await pickTranscript(dir), cor)
+    await rm(join(dir, 'transcript-corrected.txt'))
+    assert.equal(await pickTranscript(dir), asr)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
