@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
 import { isDouyinUrl, douyinToolText, resolveDouyinConfig } from '../lib/douyin.js'
+import { detectBrowserChannel, normalizeBrowserChannel, profileDirName, browserLabel } from '../lib/browser.js'
 import { injectDouyinRouting } from '../lib/routing.js'
 
 test('parseNetscapeCookies keeps only douyin domains and handles #HttpOnly_', () => {
@@ -121,7 +122,7 @@ test('importDouyinCookies rejects bad files and keeps the source file', async ()
 
 test('resolveDouyinConfig uses the automatic runtime layout and flags missing runtime', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-rt-'))
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -137,11 +138,15 @@ test('resolveDouyinConfig uses the automatic runtime layout and flags missing ru
     await mkdir(scripts, { recursive: true })
     await writeFile(join(scripts, pythonName), '')
     await writeFile(join(scripts, yueyingName), '')
-    const cfg = resolveDouyinConfig({ douyinRuntimeDir: base })
+    const cfg = resolveDouyinConfig({ douyinRuntimeDir: base, douyinBrowser: 'msedge' })
     assert.equal(cfg.python, join(base, 'venv', binDir, pythonName))
     assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(base, 'venv', binDir, yueyingName))
     assert.equal(cfg.env.DOUYIN_WHISPER_MODEL, 'large-v3-turbo')
     assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(base, 'edge-profile'))
+    assert.equal(cfg.browserChannel, 'msedge')
+    assert.equal(cfg.env.DOUYIN_BROWSER_CHANNEL, 'msedge')
+    assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(base, 'edge-profile'))
+    assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'browsers'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
@@ -154,7 +159,7 @@ test('resolveDouyinConfig uses the automatic runtime layout and flags missing ru
 test('resolveDouyinConfig uses the tools layout per platform', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-tools-'))
   const toolsDir = join(base, 'tools')
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_WHISPER_MODEL', 'DOUYIN_EDGE_PROFILE']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_WHISPER_MODEL', 'DOUYIN_EDGE_PROFILE', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -165,12 +170,73 @@ test('resolveDouyinConfig uses the tools layout per platform', async () => {
     const pydir = join(toolsDir, 'uv', 'tools', 'yueying', binDir)
     await mkdir(pydir, { recursive: true })
     await writeFile(join(pydir, pythonName), '')
-    const cfg = resolveDouyinConfig({ douyinToolsDir: toolsDir, douyinRuntimeDir: join(base, 'rt') })
+    const cfg = resolveDouyinConfig({ douyinToolsDir: toolsDir, douyinRuntimeDir: join(base, 'rt'), douyinBrowser: 'msedge' })
     assert.equal(cfg.python, join(pydir, pythonName))
     assert.equal(cfg.env.DOUYIN_YUEYING_BIN, join(toolsDir, 'uv', 'bin', yueyingName))
     assert.equal(cfg.env.DOUYIN_TOOLS_DIR, toolsDir)
     assert.equal(cfg.env.DOUYIN_WHISPER_MODEL, join(toolsDir, 'models', 'faster-whisper-large-v3-turbo'))
     assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(toolsDir, 'edge-profile'))
+    assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(toolsDir, 'edge-profile'))
+    assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'rt', 'browsers'))
+  } finally {
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k]
+      else process.env[k] = saved[k]
+    }
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('detectBrowserChannel picks Edge then Chrome then bundled Chromium per platform', () => {
+  const home = { HOME: '/Users/me' }
+  const darwinEdge = '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'
+  const darwinChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: home, exists: (p) => p === darwinEdge }), 'msedge')
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: home, exists: (p) => p === darwinChrome }), 'chrome')
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: home, exists: (p) => p === darwinEdge || p === darwinChrome }), 'msedge')
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: home, exists: () => false }), 'chromium')
+
+  const winEnv = { ProgramFiles: 'C:\\PF', 'ProgramFiles(x86)': 'C:\\PF86', LOCALAPPDATA: 'C:\\UD' }
+  assert.equal(detectBrowserChannel({ platform: 'win32', env: winEnv, exists: (p) => p.endsWith('msedge.exe') }), 'msedge')
+  assert.equal(detectBrowserChannel({ platform: 'win32', env: winEnv, exists: (p) => p.endsWith('chrome.exe') }), 'chrome')
+  assert.equal(detectBrowserChannel({ platform: 'win32', env: winEnv, exists: () => false }), 'chromium')
+
+  assert.equal(detectBrowserChannel({ platform: 'linux', env: { PATH: '/usr/bin:/snap/bin' }, exists: (p) => p === '/usr/bin/google-chrome' }), 'chrome')
+  assert.equal(detectBrowserChannel({ platform: 'linux', env: { PATH: '/usr/bin' }, exists: (p) => p === '/usr/bin/microsoft-edge-stable' }), 'msedge')
+  assert.equal(detectBrowserChannel({ platform: 'linux', env: { PATH: '/usr/bin' }, exists: () => false }), 'chromium')
+})
+
+test('DOUYIN_BROWSER_CHANNEL overrides auto detection; profile dirs are per browser', () => {
+  const exists = () => true
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: { DOUYIN_BROWSER_CHANNEL: 'chrome' }, exists }), 'chrome')
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: { DOUYIN_BROWSER_CHANNEL: 'chromium' }, exists }), 'chromium')
+  assert.equal(detectBrowserChannel({ platform: 'darwin', env: { DOUYIN_BROWSER_CHANNEL: 'auto' }, exists }), 'msedge')
+  assert.equal(normalizeBrowserChannel('edge'), 'msedge')
+  assert.equal(normalizeBrowserChannel('bundled'), 'chromium')
+  assert.equal(profileDirName('msedge'), 'edge-profile')
+  assert.equal(profileDirName('chrome'), 'chrome-profile')
+  assert.equal(profileDirName('chromium'), 'chromium-profile')
+  assert.equal(browserLabel('chromium'), 'Playwright Chromium')
+})
+
+test('resolveDouyinConfig passes browser channel and per-browser profile to the environment', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'envoy-manager-br-'))
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'DOUYIN_EDGE_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
+  const saved = {}
+  for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
+  try {
+    const win = process.platform === 'win32'
+    const binDir = win ? 'Scripts' : 'bin'
+    const pythonName = win ? 'python.exe' : 'python'
+    const scripts = join(base, 'venv', binDir)
+    await mkdir(scripts, { recursive: true })
+    await writeFile(join(scripts, pythonName), '')
+    const cfg = resolveDouyinConfig({ douyinRuntimeDir: base, douyinBrowser: 'chrome' })
+    assert.equal(cfg.browserChannel, 'chrome')
+    assert.equal(cfg.env.DOUYIN_BROWSER_CHANNEL, 'chrome')
+    assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(base, 'chrome-profile'))
+    assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(base, 'chrome-profile'))
+    assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'browsers'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
