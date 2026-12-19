@@ -13,9 +13,10 @@ from browser_ctx import launch_persistent, profile_path
 
 def main():
     profile = profile_path()
-    if not profile or not os.path.isdir(profile):
+    if not profile:
         print("NO_PROFILE", flush=True)
         sys.exit(2)
+    os.makedirs(profile, exist_ok=True)
     timeout = float(os.environ.get("DOUYIN_LOGIN_TIMEOUT_SECONDS") or 600)
     from playwright.sync_api import sync_playwright
 

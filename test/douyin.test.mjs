@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
 import { isDouyinUrl, douyinToolText, resolveDouyinConfig } from '../lib/douyin.js'
 import { detectBrowserChannel, normalizeBrowserChannel, profileDirName, browserLabel } from '../lib/browser.js'
+import { setupCacheEnv } from '../lib/douyin-setup.js'
 import { injectDouyinRouting } from '../lib/routing.js'
 
 test('parseNetscapeCookies keeps only douyin domains and handles #HttpOnly_', () => {
@@ -122,7 +123,7 @@ test('importDouyinCookies rejects bad files and keeps the source file', async ()
 
 test('resolveDouyinConfig uses the automatic runtime layout and flags missing runtime', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-rt-'))
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH', 'HF_HOME']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -147,6 +148,7 @@ test('resolveDouyinConfig uses the automatic runtime layout and flags missing ru
     assert.equal(cfg.env.DOUYIN_BROWSER_CHANNEL, 'msedge')
     assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(base, 'edge-profile'))
     assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'browsers'))
+    assert.equal(cfg.env.HF_HOME, join(base, 'hf-cache'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
@@ -159,7 +161,7 @@ test('resolveDouyinConfig uses the automatic runtime layout and flags missing ru
 test('resolveDouyinConfig uses the tools layout per platform', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-tools-'))
   const toolsDir = join(base, 'tools')
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_WHISPER_MODEL', 'DOUYIN_EDGE_PROFILE', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_WHISPER_MODEL', 'DOUYIN_EDGE_PROFILE', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH', 'HF_HOME']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -178,6 +180,7 @@ test('resolveDouyinConfig uses the tools layout per platform', async () => {
     assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(toolsDir, 'edge-profile'))
     assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(toolsDir, 'edge-profile'))
     assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'rt', 'browsers'))
+    assert.equal(cfg.env.HF_HOME, join(toolsDir, 'hf-cache'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
@@ -221,7 +224,7 @@ test('DOUYIN_BROWSER_CHANNEL overrides auto detection; profile dirs are per brow
 
 test('resolveDouyinConfig passes browser channel and per-browser profile to the environment', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-br-'))
-  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'DOUYIN_EDGE_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH']
+  const keys = ['DOUYIN_TOOLS_DIR', 'DOUYIN_PYTHON', 'DOUYIN_YUEYING_PYTHON', 'DOUYIN_RUNTIME_DIR', 'DOUYIN_YUEYING_BIN', 'DOUYIN_BROWSER_CHANNEL', 'DOUYIN_BROWSER_PROFILE', 'DOUYIN_EDGE_PROFILE', 'PLAYWRIGHT_BROWSERS_PATH', 'HF_HOME']
   const saved = {}
   for (const k of keys) { saved[k] = process.env[k]; delete process.env[k] }
   try {
@@ -237,6 +240,7 @@ test('resolveDouyinConfig passes browser channel and per-browser profile to the 
     assert.equal(cfg.env.DOUYIN_BROWSER_PROFILE, join(base, 'chrome-profile'))
     assert.equal(cfg.env.DOUYIN_EDGE_PROFILE, join(base, 'chrome-profile'))
     assert.equal(cfg.env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'browsers'))
+    assert.equal(cfg.env.HF_HOME, join(base, 'hf-cache'))
   } finally {
     for (const k of keys) {
       if (saved[k] === undefined) delete process.env[k]
@@ -244,4 +248,18 @@ test('resolveDouyinConfig passes browser channel and per-browser profile to the 
     }
     await rm(base, { recursive: true, force: true })
   }
+})
+
+test('setupCacheEnv keeps caches inside the runtime unless explicitly overridden', () => {
+  const base = join(tmpdir(), 'envoy-manager-cache-base')
+  const env = setupCacheEnv(base, {})
+  assert.equal(env.UV_CACHE_DIR, join(base, 'uv-cache'))
+  assert.equal(env.UV_PYTHON_INSTALL_DIR, join(base, 'python'))
+  assert.equal(env.PIP_CACHE_DIR, join(base, 'pip-cache'))
+  assert.equal(env.PLAYWRIGHT_BROWSERS_PATH, join(base, 'browsers'))
+  assert.equal(env.HF_HOME, join(base, 'hf-cache'))
+  const custom = setupCacheEnv(base, { UV_CACHE_DIR: '/custom/uv', HF_HOME: '/custom/hf' })
+  assert.equal(custom.UV_CACHE_DIR, '/custom/uv')
+  assert.equal(custom.HF_HOME, '/custom/hf')
+  assert.equal(custom.UV_PYTHON_INSTALL_DIR, join(base, 'python'))
 })
