@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises'
+import { mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseNetscapeCookies, importDouyinCookies } from '../lib/douyin-login.js'
 import { isDouyinUrl, douyinToolText, resolveDouyinConfig } from '../lib/douyin.js'
+import { douyinPackages, DOUYIN_VERIFY_CODE, downloadToFile } from '../lib/douyin-setup.js'
 import { injectDouyinRouting } from '../lib/routing.js'
 
 test('parseNetscapeCookies keeps only douyin domains and handles #HttpOnly_', () => {
@@ -176,6 +178,45 @@ test('resolveDouyinConfig uses the tools layout per platform', async () => {
       if (saved[k] === undefined) delete process.env[k]
       else process.env[k] = saved[k]
     }
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('douyin setup pins PyAV below 14 and verifies it after install', () => {
+  for (const gpu of [true, false]) {
+    const pkgs = douyinPackages(gpu)
+    assert.ok(pkgs.includes('av<14'))
+    assert.ok(pkgs.includes(gpu ? 'yueying[cuda]' : 'yueying'))
+  }
+  assert.match(DOUYIN_VERIFY_CODE, /av\.__version__/)
+  assert.match(DOUYIN_VERIFY_CODE, /major < 14/)
+})
+
+test('downloadToFile resumes a partial .part file with a Range request', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'envoy-manager-dl-'))
+  const dest = join(base, 'model.bin.part')
+  const payload = Buffer.from('0123456789abcdefghij')
+  await writeFile(dest, payload.subarray(0, 5))
+  const ranges = []
+  const server = createServer((req, res) => {
+    ranges.push(req.headers.range || '')
+    if (req.headers.range === 'bytes=5-') {
+      res.writeHead(206, { 'content-length': String(payload.length - 5) })
+      res.end(payload.subarray(5))
+    } else {
+      res.writeHead(200, { 'content-length': String(payload.length) })
+      res.end(payload)
+    }
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = server.address()
+    const got = await downloadToFile(`http://127.0.0.1:${port}/model.bin`, dest, 'model.bin', () => {}, payload.length)
+    assert.equal(got, payload.length)
+    assert.equal(await readFile(dest, 'utf8'), payload.toString())
+    assert.deepEqual(ranges, ['bytes=5-'])
+  } finally {
+    server.close()
     await rm(base, { recursive: true, force: true })
   }
 })
