@@ -98,6 +98,25 @@ test('douyinToolText formats success, truncates long transcript and shows login 
   assert.doesNotMatch(plain, /需要登录抖音/)
 })
 
+test('douyinToolText formats image note gallery with counts and files', () => {
+  const note = douyinToolText({
+    ok: true,
+    kind: 'image_note',
+    title: '图文标题',
+    author: '灵星社',
+    dir: 'douyin/x',
+    images: ['images/01.webp', 'images/02.webp'],
+    image_count: 2,
+    album_total: 3,
+    transcript: '图文正文',
+  })
+  assert.match(note, /【抖音图文】图文标题 · 灵星社/)
+  assert.match(note, /图片：2 \/ 3 张（无水印原图）/)
+  assert.match(note, /douyin\/x\/images\/01\.webp/)
+  assert.match(note, /仅拿到 2\/3 张/)
+  assert.match(note, /图文正文/)
+})
+
 test('importDouyinCookies rejects bad files and keeps the source file', async () => {
   const base = await mkdtemp(join(tmpdir(), 'envoy-manager-dyc-'))
   try {

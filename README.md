@@ -11,11 +11,13 @@
   - 手动「同步 Envoy 缓存」按钮
   - 打开页面自动同步（60 秒内最多一次）
   - DSH / 插件启动时自动同步（开关可关）
+  - Envoy 同作品的普通材料副本会合并进 `douyin_read` 的图文/视频归档（追加 `material_ids` 与 `materials/`），不重复显示；被合并的副本目录保留在数据根 `.merged/`
 - **管理页**：平台筛选（抖音/B站/YouTube/GitHub/网页/本地）、搜索、显示旧版本、表格（标题/作者/平台/时间/大小）、详情（文件清单 + 文本预览）、100 条/页分页
 - **删除**：单条 / 批量 / 清空整个平台；默认同时删除对应 Envoy 缓存（`mat-*.json` + `.expires`）；越界路径拒绝
 - **Envoy 缓存统计**：`envoy cache status --json` 的分类占用；「清理过期缓存」先 dry-run 展示可回收量再确认执行
 - **设置**：数据根目录（可迁移）/ 运行环境位置 / 三个自动化开关 / Envoy 可执行文件路径 / 抖音读取环境（`douyinToolsDir` / `douyinPython`）
 - **抖音读取**：新 DSH 工具 `douyin_read`（Chromium 浏览器页面内 detail → 本地转写 + 字幕 OCR 校正 → 入库）；用户消息里的抖音链接自动路由到它（覆盖 envoy_read 的默认提示）
+- **抖音图文帖**：`douyin_read` 识别 `/note/<id>` 短链与规范链接：浏览器打开图文页，提取 `tplv-dy-aweme-images` 无水印原图与 `dySwiperSlide` 计数，按相册顺序下载原图并归档（`images/` + `meta.json`）；不走 `aweme_detail` 和视频转写；与已有视频/图文按 aweme_id 判重
 - **抖音登录**：管理页「抖音登录」卡片（状态检测、打开浏览器扫码登录、导入 cookies.txt、清除登录态）
 
 ## 安装

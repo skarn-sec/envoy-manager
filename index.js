@@ -623,12 +623,12 @@ export function apply(ctx) {
   ctx.inject(['tools'], (host) => {
     host.tools.register({
       name: 'douyin_read',
-      description: 'Read a Douyin video link into a transcript and archive it. Uses a real Chromium-based browser page (Edge, Chrome, or bundled Playwright Chromium) to fetch the video detail and runs local speech-to-text plus OCR subtitle correction. Works for public videos without login. Prefer this tool over envoy_read for douyin.com / v.douyin.com links. Returns the transcript (truncated at 20000 chars, full copy in the archive) and the archive folder.',
+      description: 'Read a Douyin video or image-post (图文) link and archive it. Videos use a real Chromium-based browser page (Edge, Chrome, or bundled Playwright Chromium) to fetch detail and run local speech-to-text plus OCR subtitle correction; image posts (/note/<id>) open the page in the same browser, count dySwiperSlide slides and download the clean tplv-dy-aweme-images originals. Works for public items without login. Prefer this tool over envoy_read for douyin.com / v.douyin.com links. Returns the transcript (truncated at 20000 chars) or the image list and archive folder.',
       parameters: {
         type: 'object',
         additionalProperties: false,
         properties: {
-          url: { type: 'string', description: 'Douyin video link: v.douyin.com short link or www.douyin.com/video/<id>' },
+          url: { type: 'string', description: 'Douyin link: v.douyin.com short link or www.douyin.com/video|note/<id>' },
         },
         required: ['url'],
       },
@@ -645,6 +645,11 @@ export function apply(ctx) {
             error: { type: 'string' },
             needs_login: { type: 'boolean' },
             already: { type: 'boolean' },
+            kind: { type: 'string' },
+            images: { type: 'array', items: { type: 'string' } },
+            image_count: { type: 'number' },
+            album_total: { type: 'number' },
+            abs_dir: { type: 'string' },
           },
           required: ['ok'],
         },
@@ -673,6 +678,11 @@ export function apply(ctx) {
             transcript: r.transcript || '',
           }
           if (r.already) out.already = true
+          if (r.kind) out.kind = r.kind
+          if (Array.isArray(r.images)) out.images = r.images
+          if (r.image_count !== undefined) out.image_count = r.image_count
+          if (r.album_total !== undefined) out.album_total = r.album_total
+          if (r.abs_dir) out.abs_dir = r.abs_dir
           return out
         } finally {
           state.douyin = null
