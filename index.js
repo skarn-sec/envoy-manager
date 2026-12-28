@@ -12,7 +12,7 @@ import { runDouyinSetup } from './lib/douyin-setup.js'
 
 export const name = 'envoy-manager'
 
-const VERSION = '0.2.1'
+const VERSION = '0.2.2'
 const AUTO_SYNC_THROTTLE_MS = 60_000
 
 const state = {
