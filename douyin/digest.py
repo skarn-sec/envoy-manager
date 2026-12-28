@@ -441,6 +441,26 @@ def count_hits(path, words):
     return {w: text.count(w) for w in words}
 
 
+def write_digest_timings(digest, data):
+    """Merge digest-stage timings into digest/timings.json (keeps OCR timings)."""
+    path = os.path.join(digest, "timings.json")
+    existing = {}
+    try:
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                existing = json.load(fh)
+            if not isinstance(existing, dict):
+                existing = {}
+    except Exception:
+        existing = {}
+    existing["version"] = 1
+    existing["digest"] = data
+    existing["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(existing, fh, ensure_ascii=False, indent=1)
+    return path
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -455,7 +475,11 @@ def main():
     a = ap.parse_args()
 
     t_all = time.time()
+    t_perf0 = time.perf_counter()
+    timings = {}
+    t0_perf = time.perf_counter()
     final, aweme_id_hint, link_kind = resolve_url(a.url)
+    timings["resolve_s"] = round(time.perf_counter() - t0_perf, 3)
     if link_kind == "note" and aweme_id_hint:
         target = "https://www.douyin.com/note/" + aweme_id_hint
         log("   短链 -> %s（图文帖）" % target)
@@ -469,7 +493,9 @@ def main():
         target = a.url
         log("   未能解析短链，直接用原链接")
     try:
+        t0_perf = time.perf_counter()
         detail = fetch_detail(target, a.wait, aweme_id_hint)
+        timings["fetch_detail_s"] = round(time.perf_counter() - t0_perf, 3)
     except SystemExit:
         if not aweme_id_hint:
             raise
@@ -496,6 +522,7 @@ def main():
     step(2, 5, "下载视频")
     t0 = time.time()
     size = download(detail, mp4)
+    timings["download_s"] = round(time.time() - t0, 3)
     log("   %.1f MB / %.1f 秒" % (size / 1048576, time.time() - t0))
     Path(os.path.join(work, "meta.json")).write_text(
         json.dumps(detail, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -511,8 +538,19 @@ def main():
         yue_args += ["--interval", "6"]
         log("   长视频：关键帧间隔强制 6 秒（默认会拉到 12 秒，文献卡片会漏）")
     run(yue_args, "yueying <mp4> --lang zh")
+    timings["yueying_s"] = round(time.time() - t0, 3)
     log("   %.0f 秒" % (time.time() - t0))
+    try:
+        frames_dir = os.path.join(digest, "frames")
+        timings["yueying_keyframes"] = (
+            sum(1 for x in os.listdir(frames_dir)
+                if os.path.isfile(os.path.join(frames_dir, x)))
+            if os.path.isdir(frames_dir) else 0)
+    except OSError:
+        timings["yueying_keyframes"] = 0
 
+    timings["ocr_subtitle_s"] = 0.0
+    timings["correct_transcript_s"] = 0.0
     if a.skip_ocr:
         log("")
         log("--skip-ocr：跳过字幕校正")
@@ -522,6 +560,7 @@ def main():
         run([VENV_PY, OCR_PY, mp4, digest, "--interval", str(a.interval),
              "--workers", str(a.workers)],
             "ocr_subtitle.py --interval %.1f --workers %d" % (a.interval, a.workers))
+        timings["ocr_subtitle_s"] = round(time.time() - t0, 3)
         log("   %.0f 秒" % (time.time() - t0))
 
         sub_txt = os.path.join(digest, "subtitle_ocr.txt")
@@ -530,9 +569,14 @@ def main():
             if n <= 10:
                 log("   [!] 只读到 %d 行字幕，可能这条视频没有烧录字幕；交给质量闸门判定" % n)
             step(5, 5, "用字幕校正转写")
+            t0 = time.time()
             run([VENV_PY, FIX_PY, digest], "correct_transcript.py")
+            timings["correct_transcript_s"] = round(time.time() - t0, 3)
         else:
             log("   [!] 没生成 subtitle_ocr.txt，跳过校正，直接使用 ASR")
+
+    timings["total_s"] = round(time.perf_counter() - t_perf0, 3)
+    write_digest_timings(digest, timings)
 
     # ---- summary ----
     log("")
