@@ -84,6 +84,19 @@ test('injectDouyinRouting tells the model to use envoy_read for other links', ()
   assert.match(text, /https:\/\/example\.com\/x/)
 })
 
+test('injectDouyinRouting leaves creator review links to Envoy', () => {
+  const review = 'https://anchor.douyin.com/anchor/review?x=1'
+  const user = { id: 'u-review', role: 'user', content: [{ type: 'text', text: review }] }
+  const base = { kind: 'enter', messages: [user] }
+  const out = injectDouyinRouting(base, { step: 1, messages: [user] })
+  assert.equal(out, base)
+  const mixed = { id: 'u-mix', role: 'user', content: [{ type: 'text', text: `${review} https://v.douyin.com/abc/` }] }
+  const out2 = injectDouyinRouting({ kind: 'enter', messages: [mixed] }, { step: 1, messages: [mixed] })
+  const text = out2.messages[0].content[0].text
+  assert.match(text, /https:\/\/v\.douyin\.com\/abc\//)
+  assert.doesNotMatch(text, /anchor\.douyin\.com/)
+})
+
 test('douyinToolText formats success, truncates long transcript and shows login guidance', () => {
   const ok = douyinToolText({ ok: true, title: 'T', author: 'A', dir: 'douyin/x', transcript: 'hello' })
   assert.match(ok, /【抖音】T · A/)
